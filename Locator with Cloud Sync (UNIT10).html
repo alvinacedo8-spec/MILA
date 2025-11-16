@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Warehouse Product Locator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for better aesthetics */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8; /* Light blue-gray background */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Align to top to prevent content jumping */
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background-color: #ffffff;
+            border-radius: 12px; /* More rounded corners */
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); /* Softer shadow */
+            padding: 30px;
+            max-width: 900px; /* Increased max-width */
+            width: 100%;
+            margin-top: 50px; /* Space from top */
+            margin-bottom: 50px; /* Added space at bottom */
+        }
+        .search-input, .add-input, .remove-input {
+            border: 1px solid #cbd5e1; /* Light gray border */
+            border-radius: 8px;
+            padding: 12px 16px;
+            font-size: 1rem;
+            width: 100%;
+            box-sizing: border-box;
+            transition: border-color 0.2s ease-in-out;
+        }
+        .search-input:focus, .add-input:focus, .remove-input:focus {
+            outline: none;
+            border-color: #3b82f6; /* Blue focus ring */
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+        }
+        .search-button, .add-button, .remove-button, .print-button, .save-csv-button {
+            background-color: #3b82f6; /* Blue button */
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out, transform 0.1s ease-in-out;
+            box-shadow: 0 4px 10px rgba(59, 130, 246, 0.2);
+        }
+        .search-button:hover, .add-button:hover, .remove-button:hover, .print-button:hover, .save-csv-button:hover {
+            background-color: #2563eb; /* Darker blue on hover */
+            transform: translateY(-1px);
+        }
+        .search-button:active, .add-button:active, .remove-button:active, .print-button:active, .save-csv-button:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .results-table th, .results-table td {
+            border: 1px solid #e2e8f0; /* Light border for table cells */
+            padding: 12px;
+            text-align: left;
+        }
+        .results-table th {
+            background-color: #f8fafc; /* Lighter header background */
+            font-weight: 600;
+            color: #475569; /* Darker text for headers */
+        }
+        .results-table tr:nth-child(even) {
+            background-color: #f0f4f8; /* Zebra striping */
+        }
+        .results-table tr:hover {
+            background-color: #e2e8f0; /* Highlight row on hover */
+        }
+        .message-box {
+            background-color: #fefcbf; /* Light yellow for info */
+            color: #8a6d3b; /* Darker yellow text */
+            border: 1px solid #faebcc;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            display: none; /* Hidden by default */
+            font-weight: 500;
+        }
+        /* Removed loading-spinner styles as it's no longer used for search */
+        .remove-item-button {
+            background-color: #ef4444; /* Red for remove */
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+            margin-left: 10px;
+        }
+        .remove-item-button:hover {
+            background-color: #dc2626; /* Darker red on hover */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="container bg-white p-8 rounded-xl shadow-lg">
+        <h1 class="text-3xl font-extrabold text-center text-gray-800 mb-8">
+            Project: MILA <br>
+            <span class="text-xl font-semibold text-gray-600"> by: Alvin </span>
+        </h1>
+
+        <!-- Search Section -->
+        <div class="mb-10">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Search Products</h2>
+            <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                <input type="text" id="searchInput" placeholder="Search by Product ID or Bin Location..."
+                       class="search-input flex-grow">
+                <button id="searchButton" class="search-button flex-shrink-0 flex items-center justify-center">
+                    Search
+                    <!-- Removed loading spinner from here -->
+                </button>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-4 mb-6">
+                <button id="printButton" class="print-button w-full sm:w-1/2 bg-green-500 hover:bg-green-600">Print Search Results</button>
+                <button id="saveCsvButton" class="save-csv-button w-full sm:w-1/2 bg-purple-500 hover:bg-purple-600">Save as CSV</button>
+            </div>
+            <div id="messageBox" class="message-box"></div>
+            <div id="searchResults" class="overflow-x-auto">
+                <!-- Search results will be displayed here -->
+            </div>
+        </div>
+
+        <!-- Import Products from CSV Section -->
+        <div class="mt-10 pt-8 border-t border-gray-200">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Import Products from CSV</h2>
+            <div class="grid grid-cols-1 gap-4 mb-6">
+                <label for="csvFileInput" class="text-sm font-medium text-gray-700">Select .csv file (must contain "Product ID", "Bin Location", "Warehouse" headers)</label>
+                <input type="file" id="csvFileInput" accept=".csv" class="add-input w-full p-0 file:mr-4 file:py-3 file:px-4 file:rounded-l-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+            </div>
+            <button id="importCsvButton" class="add-button w-full bg-yellow-500 hover:bg-yellow-600">Import Products</button>
+            <div id="importCsvMessageBox" class="message-box mt-4"></div>
+        </div>
+
+        <!-- Add New Product Section -->
+        <div class="mt-10 pt-8 border-t border-gray-200">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Add New Product</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <input type="text" id="newProductId" placeholder="Product ID (e.g., 900001)" class="add-input">
+                <input type="text" id="newProductBinLocation" placeholder="Bin Location (e.g., J1,L1)" class="add-input">
+                <select id="newProductWarehouse" class="add-input">
+                    <option value="">Select Warehouse</option>
+                    <option value="UNIT8">UNIT8</option>
+                    <option value="UNIT9">UNIT9</option>
+                    <option value="UNIT10">UNIT10</option> <!-- Changed from UNIT12 -->
+                </select>
+            </div>
+            <button id="addProductButton" class="add-button w-full">Add Product</button>
+            <div id="addProductMessageBox" class="message-box mt-4"></div>
+        </div>
+
+        <!-- Remove Product Section -->
+        <div class="mt-10 pt-8 border-t border-gray-200">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Remove Product</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <input type="text" id="removeProductId" placeholder="Product ID to remove (e.g., 900001)" class="remove-input">
+                <select id="removeProductWarehouse" class="remove-input">
+                    <option value="">Select Warehouse</option>
+                    <option value="UNIT8">UNIT8</option>
+                    <option value="UNIT9">UNIT9</option>
+                    <option value="UNIT10">UNIT10</option> <!-- Changed from UNIT12 -->
+                </select>
+            </div>
+            <button id="removeProductButton" class="remove-button w-full bg-red-500 hover:bg-red-600">Remove Product</button>
+            <div id="removeProductMessageBox" class="message-box mt-4"></div>
+        </div>
+    </div>
+
+    <!-- Firebase SDK Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            signInWithCustomToken, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            addDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            collection, 
+            query, 
+            writeBatch,
+            getDocs,
+            where,
+            setLogLevel
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase & App State ---
+        let app, db, auth;
+        let userId;
+        let productsCollectionRef;
+        let allProducts = []; // This will be kept in sync by Firestore
+        let initialDataPopulated = false; // Flag to prevent re-populating CSV
+        let unsubscribeFromProducts = null; // To store the onSnapshot listener
+
+        // Raw CSV data
+        const unit8Csv = `Product_ID,,,Bin_Location`;
+        const unit9Csv = `Product_ID,,,Bin_Location
+900890,,,"J1,L2"
+900591,,,"J1,L2"
+900891,,,"J1,L3"
+900893,,,"J1,L4"
+900451,,,"J1,L5"
+175516,,,"J1,L5"
+900790,,,"J2,L2"
+900421,,,"J2,L3"
+900532,,,"J2,L4"
+900532,,,"J2,L5"
+900674,,,"J2,L5"
+900427,,,"J3,L2"
+900854,,,"J3,L3"
+900854,,,"J3,L4"
+900562,,,"J3,L4"
+900451,,,"J3,L5"
+900508,,,"J3,L5"
+175517,,,"J4,L2"
+900451,,,"J4,L3"
+900534,,,"J4,L3"
+900664,,,"J4,L4"
+175516,,,"J4,L5"
+900880,,,"J4,L5"
+900796,,,"J5,L2"
+900664,,,"J5,L4"
+900562,,,"J5,L4"
+900451,,,"J5,L5"
+175516,,,"J5,L5"
+900903,,,"J6,L3"
+900666,,,"J6,L3"
+900508,,,"J6,L4"
+900674,,,"J6,L5"
+175516,,,"J6,L5"
+900533,,,"J7,L2"
+900913,,,"J7,L3"
+900533,,,"J7,L3"
+900556,,,"J7,L4"
+900867,,,"J7,L4"
+900515,,,"J7,L5"
+175516,,,"J7,L5"
+900903,,,"J8,L2"
+900674,,,"J8,L3"
+900867,,,"J8,L3"
+900663,,,"J8,L4"
+900914,,,"J8,L4"
+900837,,,"J8,L5"
+900696,,,"J9,L2"
+900904,,,"J9,L3"
+900567,,,"J9,L3"
+900913,,,"J9,L4"
+900837,,,"J9,L4"
+900670,,,"J9,L5"
+900913,,,"J10,L2"
+900617,,,"J10,L3"
+900562,,,"J10,L3"
+900617,,,"J10,L4"
+900914,,,"J11,L2"
+900838,,,"J11,L3"
+900562,,,"J11,L3"
+900617,,,"J12,L2"
+900524,,,"J12,L3"
+900524,,,"J12,L4"
+900895,,,"J12,L4"
+900505,,,"J13,L1"
+900505,,,"J13,L2"
+900895,,,"J13,L2"
+900914,,,"J13,L3"
+900524,,,"J13,L3"
+900663,,,"J13,L4"
+900522,,,"J13,L4"
+900663,,,"J13,L5"
+900897,,,"J14,L2"
+900556,,,"J14,L3"
+900838,,,"J14,L4"
+900435,,,"J14,L4"
+900838,,,"J14,L5"
+900451,,,"J14,L5"
+900927,,,"J15,L2"
+900556,,,"J15,L3"
+900549,,,"J15,L4"
+900927,,,"J15,L4"
+900584,,,"J15,L5"
+900507,,,"J15,L5"
+900902,,,"J16,L2"
+900556,,,"J16,L3"
+900663,,,"J16,L4"
+900838,,,"J16,L4"
+900674,,,"J16,L5"
+900507,,,"J16,L5"
+900663,,,"J17,L3"
+900663,,,"J17,L4"
+"
+900626,,,"J17,L4
+900806,,,"J17,L5"
+900846,,,"J17,L5"
+900880,,,"J18,L3"
+900432,,,"J18,L3"
+900854,,,"J18,L5"
+900806,,,"J18,L5"
+900449,,,"J19,L2"
+900854,,,"J19,L3"
+900663,,,"J19,L4"
+175502,,,"J19,L4"
+175516,,,"J19,L5"
+900851,,,"J19,L5"
+900445,,,"J20,L2"
+900854,,,"J20,L2"
+900445,,,"J20,L3"
+900854,,,"J20,L3"
+9S
+900515,,,"J20,L4"
+900562,,,"J20,L4"
+900690,,,"J20,L5"
+175516,,,"J20,L5"
+900833,,,"J21,L2"
+900854,,,"J21,L3"
+900861,,,"J21,L3"
+900837,,,"J21,L4"
+900703,,,"J21,L5"
+900502,,,"J21,L5"
+900861,,,"J22,L2"
+900893,,,"J22,L3"
+900532,,,"J22,L4"
+900451,,,"J22,L5"
+900854,,,"J22,L5"
+900613,,,"I1,L2"
+900614,,,"I1,L2"
+900601,,,"I1,L3"
+900701,,,"I1,L4"
+900900,,,"I1,L4"
+900910,,,"I1,L5"
+900604,,,"I2,L3"
+900603,,,"I2,L4"
+900604,,,"I2,L4"
+900604,,,"I2,L5"
+900701,,,"I2,L5"
+900434,,,"I3,L3"
+900606,,,"I3,L4"
+175503,,,"I3,L4"
+175507,,,"I3,L5"
+900606,,,"I3,L5"
+900410,,,"I4,L2"
+900435,,,"I4,L3"
+900606,,,"I4,L4"
+900435,,,"I4,L4"
+900690,,,"I4,L5"
+900546,,,"I4,L5"
+900424,,,"I5,L3"
+900441,,,"I5,L5"
+900435,,,"I5,L5"
+900441,,,"I6,L3"
+900442,,,"I6,L3"
+900442,,,"I6,L4"
+900441,,,"I6,L5"
+900442,,,"I6,L5"
+900460,,,"I7,L3"
+900442,,,"I7,L3"
+900460,,,"I7,L4"
+900442,,,"I7,L5"
+900461,,,"I8,L2"
+900463,,,"I8,L2"
+900581,,,"I9,L1"
+900581,,,"I9,L2"
+900628,,,"I10,L2"
+900872,,,"I11,L3"
+900873,,,"I12,L2"
+900874,,,"I12,L2"
+900874,,,"I12,L3"
+900573,,,"I12,L3"
+900874,,,"I12,L4"
+900873,,,"I12,L4"
+900873,,,"I12,L5"
+900345,,,"I13,L3"
+900345,,,"I13,L4"
+900345,,,"I13,L5"
+900346,,,"I14,L2"
+900347,,,"I14,L2"
+900346,,,"I14,L3"
+900347,,,"I14,L3"
+900346,,,"I14,L4"
+900347,,,"I14,L4"
+900346,,,"I14,L5"
+900349,,,"I15,L4"
+900911,,,"I15,L5"
+900567,,,"I16,L3"
+900791,,,"I16,L3"
+175520,,,"I16,L4"
+900911,,,"I16,L5"
+900350,,,"I16,L5"
+900603,,,"I17,L4"
+900911,,,"I17,L5"
+900516,,,"I18,L3"
+900410,,,"I18,L4"
+175516,,,"I18,L5"
+900522,,,"I19,L2"
+900776,,,"I19,L2"
+900517,,,"I19,L2"
+900527,,,"I19,L3"
+900522,,,"I19,L3"
+900527,,,"I19,L4"
+900476,,,"I19,L4"
+900555,,,"I19,L5"
+900478,,,"I20,L2"
+900477,,,"I20,L2"
+900435,,,"I20,L3"
+900477,,,"I20,L3"
+900477,,,"I20,L4"
+900561,,,"I20,L4"
+900516,,,"I20,L5"
+900479,,,"I21,L2"
+900490,,,"I21,L2"
+900490,,,"I21,L3"
+900478,,,"I21,L3"
+900603,,,"I21,L4"
+900479,,,"I21,L4"
+900603,,,"I21,L5"
+900606,,,"I21,L5"
+900900,,,"I22,L2"
+900901,,,"I22,L2"
+900479,,,"I22,L3"
+900476,,,"I22,L4"
+900602,,,"I22,L4"
+900701,,,"H1,L2"
+900641,,,"H1,L2"
+900703,,,"H1,L3"
+900700,,,"H1Answer:
+900703,,,"H1,L4"
+900703,,,"H1,L5"
+900702,,,"H1,L5"
+900703,,,"H2,L2"
+900702,,,"H2,L2"
+900711,,,"H2,L3"
+900701,,,"H2,L4"
+900703,,,"H2,L4"
+900703,,,"H2,L5"
+900702,,,"H3,L2"
+900733,,,"H3,L2"
+900711,,,"H3,L3"
+900755,,,"H3,L3"
+900504,,,"H3,L4"
+900703,,,"H3,L5"
+900755,,,"H3,L5"
+900735,,,"H4,L2"
+900727,,,"H4,L3"
+900735,,,"H4,L3"
+900703,,,"H4,L5"
+900756,,,"H4,L5"
+900936,,,"H5,L3"
+900935,,,"H5,L3"
+900935,,,"H5,L4"
+900759,,,"H7,L3"
+900882,,,"H7,L3"
+900774,,,"H7,L4"
+900928,,,"H7,L5"
+900912,,,"H7,L5"
+900573,,,"H8,L3"
+175503,,,"H8,L4"
+900571,,,"H8,L4"
+900503,,,"H8,L5"
+900571,,,"H9,L4"
+900571,,,"H9,L5"
+900489,,,"H10,L2"
+900928,,,"H10,L2"
+900571,,,"H10,L3"
+900773,,,"H11,L2"
+900571,,,"H11,L3"
+900573,,,"H11,L4"
+900573,,,"H13,L2"
+900391,,,"H13,L4"
+900573,,,"H13,L4"
+900689,,,"H14,L3"
+900488,,,"H14,L3"
+900458,,,"H15,L2"
+900773,,,"H15,L3"
+900773,,,"H15,L4"
+900774,,,"H15,L4"
+900774,,,"H15,L5"
+175503,,,"H16,L4"
+900714,,,"H17,L2"
+900756,,,"H17,L3"
+175503,,,"H17,L4"
+900573,,,"H17,L5"
+900577,,,"H17,L5"
+900720,,,"H18,L2"
+900213,,,"H18,L2"
+900415,,,"H18,L2"
+900546,,,"H18,L3"
+900415,,,"H18,L3"
+900504,,,"H18,L4"
+900912,,,"H18,L5"
+109398,,,"H19,L2"
+900716,,,"H19,L3"
+900924,,,"H19,L4"
+900660,,,"H19,L4"
+900690,,,"H19,L5"
+900204,,,"H21,L2"
+900700,,,"H21,L3"
+900204,,,"H21,L3"
+900703,,,"H21,L4"
+900204,,,"H21,L4"
+900488,,,"H21,L5"
+900733,,,"H21,L5"
+900932,,,"H22,L2"
+9Answer:
+900932,,,"H22,L3"
+900933,,,"H22,L3"
+900503,,,"H22,L4"
+900806,,,"H22,L4"
+900936,,,"H23,L2"
+900937,,,"H23,L2"
+900579,,,"H23,L3"
+900936,,,"H23,L3"
+900937,,,"H23,L4"
+900733,,,"H23,L5"
+900789,,,"H23,L5"
+900921,,,"G1,L2"
+900205,,,"G1,L4"
+900888,,,"G1,L5"
+900484,,,"G1,L5"
+900583,,,"G2,L3"
+900755,,,"G2,L3"
+900888,,,"G2,L4"
+900779,,,"G3,L2"
+900597,,,"G3,L2"
+900551,,,"G3,L2"
+900597,,,"G3,L3"
+900597,,,"G3,L4"
+900507,,,"G3,L4"
+900763,,,"G3,L5"
+900884,,,"G3,L5"
+900205,,,"G4,L2"
+900744,,,"G4,L2"
+900205,,,"G4,L3"
+900884,,,"G4,L3"
+900390,,,"G4,L4"
+900420,,,"G4,L4"
+900620,,,"G4,L5"
+900888,,,"G4,L5"
+900508,,,"G5,L2"
+900780,,,"G5,L2"
+900200,,,"G5,L3"
+900693,,,"G5,L3"
+900744,,,"G5,L4"
+9S00552,,,"G5,L4
+900573,,,"G5,L5"
+900546,,,"G5,L5"
+900200,,,"G6,L2"
+900201,,,"G6,L2"
+900200,,,"G6,L3"
+900201,,,"G6,L3"
+900201,,,"G6,L4"
+900839,,,"G6,L4"
+900884,,,"G6,L5"
+9D00526,,,"G6,L5"
+900508,,,"G7,L2"
+900525,,,"G7,L3"
+9Date: 16/11/2025 19:45:00
+900555,,,"G7,L4
+900567,,,"G7,L4"
+900851,,,"G7,L5"
+900561,,,"G7,L5"
+900839,,,"G8,L2"
+900840,,,"G8,L2"
+900840,,,"G8,L3"
+900839,,,"G8,L4"
+9Answer:
+900561,,,"G8,L5"
+900560,,,"G8,L5"
+900841,,,"G9,L2"
+900783,,,"G9,L2"
+900783,,,"G9,L3"
+900577,,,"G9,L3"
+900566,,,"G9,L4"
+900570,,,"G9,L4"
+900831,,,"G9,L5"
+900839,,,"G9,L5"
+900507,,,"G10,L2"
+900562,,,"G10,L3"
+900566,,,"G10,L3"
+900887,,,"G10,L4"
+900567,,,"G10,L4"
+900562,,,"G10,L5"
+900558,,,"G11,L2"
+900841,,,"G11,L2"
+9Answer:
+900619,,,"G11,L4"
+900619,,,"G12,L2"
+900676,,,"G12,L2"
+900562,,,"G12,L3"
+900567,,,"G12,L3"
+900503,,,"G12,L4"
+900619,,,"G12,L4"
+900570,,,"G13,L2"
+900538,,,"G13,L2"
+900561,,,"G13,L3"
+900538,,,"G13,L3"
+900507,,,"G13,L4"
+900546,,,"G14,L2"
+900561,,,"G14,L2"
+900561,,,"G14,L3"
+900887,,,"G14,L3"
+900546,,,"G14,L4"
+900484,,,"G14,L4"
+900741,,,"G15,L2"
+900557,,,"G15,L3"
+900561,,,"G15,L4"
+900887,,,"G15,L4"
+900560,,,"G16,L2"
+900558,,,"G16,L2"
+900882,,,"G16,L3"
+900414,,,"G16,L3"
+900832,,,"G16,L4"
+900566,,,"G16,L4"
+900560,,,"G16,L5"
+900892,,,"G16,L5"
+900566,,,"G17,L3"
+900525,,,"G17,L4"
+900759,,,"G17,L4"
+900892,,,"G17,L5"
+900559,,,"G17,L5"
+900414,,,"G18,L2"
+900887,,,"G18,L3"
+900567,,,"G18,L3"
+900525,,,"G18,L4"
+900508,,,"G18,L4"
+900892,,,"G18,L5"
+900503,,,"G18,L5"
+900884,,,"G19,L2"
+175503,,,"G19,L2"
+900698,,,"G19,L3"
+175503,,,"G19,L3"
+900833,,,"G19,L4"
+900888,,,"G19,L4"
+900887,,,"G20,L3"
+900780,,,"G20,L4"
+900562,,,"G20,L4"
+900560,,,"G20,L5"
+900570,,,"G21,L3"
+900556,,,"G21,L3"
+900570,,,"G21,L4"
+900525,,,"G21,L4"
+900560,,,"G21,L5"
+900892,,,"G22,L4"
+900567,,,"G22,L4"
+900620,,,"G22,L5"
+900854,,,"G23,L4"
+900583,,,"G23,L4"
+900887,,,"G23,L5"
+900573,,,"G23,L5"
+900623,,,"G24,L2"
+900623,,,"G24,L3"
+900693,,,"G24,L4"
+150123,,,"F1,L2"
+150013,,,"F1,L2"
+150015,,,"F1,L2"
+150016,,,"F1,L2"
+150165,,,"F1,L3"
+150120,,,"F1,L3"
+150094,,,"F1,L4"
+150049,,,"F1,L4"
+150161,,,"F2,L3"
+150159,,,"F2,L3"
+150121,,,"F2,L3"
+150121,,,"F2,L4"
+900099,,,"F3,L2"
+900163,,,"F3,L3"
+900126,,,"F4,L2"
+900127,,,"F4,L2"
+900127,,,"F4,L5"
+900129,,,"F5,L2"
+900127,,,"F5,L4"
+900151,,,"F6,L3"
+900131,,,"F6,L3"
+900133,,,"F7,L2"
+900133,,,"F7,L3"
+900133,,,"F7,L4"
+900133,,,"F7,L5"
+900136,,,"F8,L2"
+900135,,,"F8,L2"
+900136,,,"F9,L2"
+900135,,,"F9,L2"
+900135,,,"F9,L3"
+900135,,,"F9,L4"
+900148,,,"F10,L2"
+900147,,,"F10,L2"
+900145,,,"F10,L3"
+900146,,,"F10,L3"
+900149,,,"F11,L3"
+900150,,,"F11,L3"
+900140,,,"F13,L2"
+900144,,,"F13,L2"
+900040,,,"F14,L2"
+900040,,,"F14,L3"
+900066,,,"F14,L4"
+900066,,,"F15,L4"
+900085,,,"F15,L4"
+900071,,,"F16,L2"
+900068,,,"F16,L2"
+900075,,,"F16,L4"
+900075,,,"F17,L2"
+900078,,,"F18,L2"
+900079,,,"F18,L2"
+900080,,,"F18,L2"
+900137,,,"F19,L3"
+900138,,,"F19,L4"
+900082,,,"F20,L2"
+900084,,,"F20,L2"
+900081,,,"F20,L3"
+900084,,,"F20,L3"
+900087,,,"F20,L4"
+900088,,,"F20,L4"
+900082,,,"F20,L5"
+900085,,,"F21,L2"
+900086,,,"F21,L2"
+900085,,,"F21,L3"
+900086,,,"F21,L3"
+900086,,,"F21,L5"
+900127,,,"F21,L5"
+900091,,,"F22,L2"
+900093,,,"F22,L2"
+900087,,,"F22,L2"
+900087,,,"F22,L3"
+900083,,,"F22,L4"
+900086,,,"F22,L5"
+900127,,,"F22,L5"
+9S00092,,,"F23,L2
+900094,,,"F23,L3"
+900132,,,"F23,L3"
+900083,,,"F23,L4"
+900075,,,"F23,L5"
+900099,,,"F24,L2"
+900083,,,"F24,L2"
+900072,,,"F24,L2"
+900073,,,"F24,L2"
+900072,,,"F24,L3"
+900073,,,"F24,L3"
+900022,,,"F24,L4"
+900072,,,"F24,L4"
+900075,,,"F24,L5"
+900009,,,"F24,L5"
+9Do0094,,,"F25,L2"
+900132,,,"F25,L2"
+900009,,,"F25,L2"
+900022,,,"F25,L2"
+900165,,,"F25,L3"
+900132,,,"F25,L3"
+900163,,,"F25,L4"
+900099,,,"F25,L4"
+900165,,,"F25,L5"
+150077,,,"F2,L2"
+150076,,,"F2,L2"
+150056,,,"F2,L2"
+150057,,,"F2,L2"
+150012,,,"F2,L2"
+150010,,,"F2,L2"
+150122,,,"F2,L2"
+150025,,,"F2,L2"
+150035,,,"F2,L2"
+150043,,,"F2,L2"
+150036,,,"F2,L2"
+150038,,,"F2,L2"
+150037,,,"F2,L2"
+150129,,,"E1,L5"
+150129,,,"E2,L5"
+900538,,,"E3,L5"
+900538,,,"E4,L5"
+900538,,,"E5,L5"
+150127,,,"E16,L5"
+150127,,,"E17,L5"
+150127,,,"E18,L5"
+150075,,,"E19,L5"
+900085,,,"E20,L5"
+900126,,,"E20,L4"
+900130,,,"E20,L4"
+Please replace it with a valid HTML code.
+900693,,,"E21,L5"
+150125,,,"E21,L4"
+900693,,,"E22,L5"
+900145,,,"E22,L4"
+900147,,,"E22,L4"
+900693,,,"E23,L5"
+900560,,,"E23,L5"
+900560,,,"E24,L5"
+150080,,,"E24,L4"
+150070,,,"E24,L4"
+150093,,,"E23,L4"
+900560,,,"E25,L5"
+150085,,,"E25,L4"
+150078,,,"E26,L5"
+150078,,,"E26,L4"
+900834,,,"K1,L4"
+900504,,,"K1,L5"
+900843,,,"K2,L4"
+900504,,,"K2,L5"
+900889,,,"K2,L5"
+900577,,,"K3,L4"
+900843,,,"K3,L4"
+900843,,,"K3,L3"
+900834,,,"K3,L3"
+900504,,,"K3,L5"
+900863,,,"K4,L4"
+900577,,,"K4,L4"
+900690,,,"K4,L5"
+900663,,,"K4,L3"
+9s00863,,,"K5,L4
+900706,,,"K5,L5"
+900663,,,"K5,L5"
+900843,,,"K5,L3"
+900834,,,"K5,L3"
+900642,,,"K6,L4"
+900710,,,"K6,L4"
+900851,,,"K6,L5"
+900705,,,"K9,L4"
+900706,,,"K10,L4"
+900760,,,"K10,L4"
+900706,,,"K10,L3"
+900760,,,"K10,L3"
+900760,,,"K13,L4"
+900889,,,"K13,L5"
+900760,,,"K14,L4"
+900705,,,"K15,L4"
+900861,,,"K15,L5"
+900705,,,"K16,L4"
+900863,,,"K16,L4"
+900805,,,"K16,L5"
+900893,,,"K16,L5"
+900705,,,"K17,L4"
+900711,,,"K17,L4"
+900690,,,"K17,L5"
+900706,,,"K18,L4"
+900705,,,"K18,L4"
+900619,,,"K18,L5"
+900893,,,"K18,L5"
+900705,,,"K19,L4"
+900708,,,"K19,L4"
+900562,,,"K19,L5"
+900910,,,"K19,L5"
+900807,,,"K20,L4"
+900895,,,"K20,L5"
+900583,,,"K20,L5"
+900711,,,"K21,L4"
+900844,,,"K21,L4"
+900345,,,"K21,L5"
+900861,,,"K21,L5"
+900834,,,"K22,L4"
+900706,,,"K22,L5"`;
+        const unit10Csv = `Product_ID,,,Bin_Location`;
+
+        // --- Core App Functions (Unchanged) ---
+
+        /**
+         * Parses a CSV string into an array of objects.
+         * @param {string} csvString - The CSV data as a string.
+         * @param {string} warehouseName - The name of the warehouse to associate with each product.
+         * @returns {Array<Object>} An array of product objects.
+         */
+        function parseCSV(csvString, warehouseName) {
+            const lines = csvString.trim().split('\n');
+            if (lines.length <= 1) return []; // Return empty if only header or empty
+            const products = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue; // Skip empty lines
+                
+                // Handle malformed lines from source data
+                if (line.startsWith('"') && !line.endsWith('"')) {
+                    console.warn("Skipping malformed line:", line);
+                    continue;
+                }
+                // Handle lines that are just "9S" or similar artifacts
+                if (line.length < 10 && !line.includes(',')) {
+                     console.warn("Skipping artifact line:", line);
+                    continue;
+                }
+                // Handle lines that are clearly not CSV
+                if (!line.includes(',')) {
+                    console.warn("Skipping non-CSV line:", line);
+                    continue;
+                }
+
+                const values = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/); // Split by comma, ignore commas inside double quotes
+                const product = {};
+
+                product.Product_ID = values[0] ? values[0].trim().replace(/"/g, '') : '';
+                product.Product_Name = '';
+                product.Quantity = '';
+                product.Bin_Location = values[values.length - 1] ? values[values.length - 1].trim().replace(/"/g, '') : '';
+
+                if (product.Product_ID && product.Bin_Location) {
+                    product.Warehouse = warehouseName; // Add the warehouse name to each product
+                    products.push(product);
+                } else {
+                    console.warn("Skipping incomplete line:", line);
+                }
+            }
+            return products;
+        }
+
+        /**
+         * Parses an imported CSV string into an array of product objects.
+         * @param {string} csvString - The CSV data as a string.
+         * @returns {Array<Object>} An array of product objects.
+         * @throws {Error} If required headers are missing.
+         */
+        function parseImportedCSV(csvString) {
+            const lines = csvString.trim().split('\n');
+            if (lines.length <= 1) return []; // Empty or only header
+
+            const products = [];
+            const headerLine = lines[0].trim();
+            const headers = headerLine.split(',').map(h => h.trim().toLowerCase().replace(/"/g, ''));
+
+            const idIndex = headers.findIndex(h => h === 'product id' || h === 'product_id');
+            const binIndex = headers.findIndex(h => h === 'bin location' || h === 'bin_location');
+            const warehouseIndex = headers.indexOf('warehouse');
+
+            if (idIndex === -1 || binIndex === -1 || warehouseIndex === -1) {
+                let missing = [];
+                if (idIndex === -1) missing.push('"Product ID"');
+                if (binIndex === -1) missing.push('"Bin Location"');
+                if (warehouseIndex === -1) missing.push('"Warehouse"');
+                throw new Error(`CSV header is missing required columns: ${missing.join(', ')}. Found: ${headerLine}`);
+            }
+
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+
+                const values = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/); 
+                
+                let productId = values[idIndex] ? values[idIndex].trim().replace(/"/g, '') : '';
+                let binLocation = values[binIndex] ? values[binIndex].trim().replace(/"/g, '') : '';
+                let warehouse = values[warehouseIndex] ? values[warehouseIndex].trim().replace(/"/g, '') : '';
+
+                if (productId && binLocation && warehouse) {
+                    products.push({
+                        Product_ID: productId,
+                        Product_Name: '',
+                        Quantity: '',
+                        Bin_Location: binLocation,
+                        Warehouse: warehouse
+                    });
+                }
+            }
+            return products;
+        }
+
+        /**
+         * Displays a message to the user in a dedicated message box.
+         * @param {string} message - The message to display.
+         * @param {boolean} isError - True if it's an error message, false otherwise.
+         * @param {string} boxId - The ID of the message box element.
+         */
+        function showMessage(message, isError = false, boxId = 'messageBox') {
+            const messageBox = document.getElementById(boxId);
+            if (messageBox) {
+                messageBox.textContent = message;
+                messageBox.style.display = 'block';
+                messageBox.className = `message-box ${isError ? 'bg-red-100 text-red-700 border-red-400' : 'bg-yellow-100 text-yellow-700 border-yellow-400'}`;
+            }
+        }
+
+        /**
+         * Hides the message box.
+         * @param {string} boxId - The ID of the message box element.
+         */
+        function hideMessage(boxId = 'messageBox') {
+            const messageBox = document.getElementById(boxId);
+            if (messageBox) {
+                messageBox.style.display = 'none';
+            }
+        }
+
+        /**
+         * Performs the search operation based on the input query.
+         */
+        function searchProducts() {
+            hideMessage('messageBox');
+            const searchInput = document.getElementById('searchInput');
+            const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+            const searchResultsDiv = document.getElementById('searchResults');
+            if (searchResultsDiv) {
+                searchResultsDiv.innerHTML = '';
+            }
+
+            if (query === '') {
+                hideMessage('messageBox');
+                return;
+            }
+
+            let filteredProducts = allProducts.filter(product => {
+                return (product.Product_ID && String(product.Product_ID).toLowerCase().includes(query)) ||
+                       (product.Bin_Location && String(product.Bin_Location).toLowerCase().includes(query));
+            });
+
+            filteredProducts.sort((a, b) => {
+                const warehouseA = a.Warehouse ? a.Warehouse.toLowerCase() : '';
+                const warehouseB = b.Warehouse ? b.Warehouse.toLowerCase() : '';
+                if (warehouseA < warehouseB) return 1;
+                if (warehouseA > warehouseB) return -1;
+                return 0;
+            });
+
+            displayResults(filteredProducts);
+        }
+
+        /**
+         * Displays the search results in a table format.
+         * @param {Array<Object>} results - The array of product objects to display.
+         */
+        function displayResults(results) {
+            const searchResultsDiv = document.getElementById('searchResults');
+            if (!searchResultsDiv) return;
+
+            if (results.length === 0) {
+                showMessage('No products found matching your search criteria.', false, 'messageBox');
+                return;
+            }
+
+            const table = document.createElement('table');
+            table.className = 'results-table';
+
+            const thead = table.createTHead();
+            const headerRow = thead.insertRow();
+            ['Product ID', 'Bin Location', 'Warehouse', 'Actions'].forEach(text => {
+                const th = document.createElement('th');
+                th.textContent = text;
+                headerRow.appendChild(th);
+            });
+
+            const tbody = table.createTBody();
+            results.forEach(product => {
+                const row = tbody.insertRow();
+                row.insertCell().textContent = product.Product_ID || 'N/A';
+                row.insertCell().textContent = product.Bin_Location || 'N/A';
+                row.insertCell().textContent = product.Warehouse || 'N/A';
+
+                const actionsCell = row.insertCell();
+                const removeButton = document.createElement('button');
+                removeButton.textContent = 'Remove';
+                removeButton.className = 'remove-item-button';
+                // Add Firestore doc ID and other data for removal
+                removeButton.dataset.docId = product.id; // Firestore Document ID
+                removeButton.dataset.productId = product.Product_ID;
+                removeButton.dataset.warehouse = product.Warehouse;
+                removeButton.dataset.binLocation = product.Bin_Location;
+                actionsCell.appendChild(removeButton);
+            });
+
+            searchResultsDiv.appendChild(table);
+        }
+
+        /**
+         * Prints only the content of the searchResults div.
+         */
+        function printSearchResults() {
+            const searchResultsDiv = document.getElementById('searchResults');
+            const printContent = searchResultsDiv ? searchResultsDiv.innerHTML : '';
+
+            if (!printContent || printContent.trim() === '') {
+                showMessage('No search results to print. Please perform a search first.', false, 'messageBox');
+                return;
+            }
+
+            const printWindow = window.open('', '_blank');
+            if (printWindow) {
+                printWindow.document.write('<html><head><title>Search Results Print</title>');
+                printWindow.document.write('<style>');
+                printWindow.document.write(`
+                    body { font-family: 'Inter', sans-serif; margin: 20px; }
+                    .results-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                    .results-table th, .results-table td { border: 1px solid #e2e8f0; padding: 12px; text-align: left; }
+                    .results-table th { background-color: #f8fafc; font-weight: 600; color: #475569; }
+                    .results-table tr:nth-child(even) { background-color: #f0f4f8; }
+                `);
+                printWindow.document.write('</style>');
+                printWindow.document.write('</head><body>');
+                printWindow.document.write('<h1>Warehouse Product Search Results</h1>');
+                printWindow.document.write(printContent);
+                printWindow.document.write('</body></html>');
+                printWindow.document.close();
+                printWindow.print();
+            }
+        }
+
+        /**
+         * Saves the current search results as a CSV file.
+         */
+        function saveResultsAsCsv() {
+            const searchResultsDiv = document.getElementById('searchResults');
+            const table = searchResultsDiv ? searchResultsDiv.querySelector('table') : null;
+
+            if (!table) {
+                showMessage('No search results to save as CSV. Please perform a search first.', false, 'messageBox');
+                return;
+            }
+
+            let csv = [];
+            const rows = table.querySelectorAll('tr');
+
+            const headers = Array.from(rows[0].querySelectorAll('th'))
+                               .map(th => `"${th.textContent.replace(/"/g, '""')}"`)
+                               .filter(header => header !== '"Actions"');
+            csv.push(headers.join(','));
+
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                const cols = Array.from(row.querySelectorAll('td'));
+                const rowData = cols.slice(0, -1).map(col => {
+                    let text = col.textContent.trim();
+                    if (text.includes(',') || text.includes('"')) {
+                        text = `"${text.replace(/"/g, '""')}"`;
+                    }
+                    return text;
+                });
+                csv.push(rowData.join(','));
+            }
+
+            const csvString = csv.join('\n');
+            const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute('href', url);
+                link.setAttribute('download', 'warehouse_products.csv');
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                showMessage('Search results saved as warehouse_products.csv', false, 'messageBox');
+            } else {
+                showMessage('Your browser does not support downloading files directly.', true, 'messageBox');
+            }
+        }
+
+        // --- New Firebase Functions ---
+
+        /**
+         * Populates Firestore with the initial hardcoded CSV data.
+         * Only runs if the user's collection is empty.
+         */
+        async function populateInitialData() {
+            if (initialDataPopulated) return; // Already ran
+            initialDataPopulated = true;
+            console.log("Populating initial data from CSVs...");
+
+            try {
+                let initialProducts = [];
+                initialProducts = initialProducts.concat(parseCSV(unit8Csv, 'UNIT8'));
+                initialProducts = initialProducts.concat(parseCSV(unit9Csv, 'UNIT9'));
+                initialProducts = initialProducts.concat(parseCSV(unit10Csv, 'UNIT10'));
+
+                if (initialProducts.length === 0) {
+                    console.log("No initial products to populate.");
+                    return;
+                }
+
+                const batch = writeBatch(db);
+                initialProducts.forEach(product => {
+                    const docRef = doc(productsCollectionRef); // Create a new doc with auto-ID
+                    batch.set(docRef, product);
+                });
+
+                await batch.commit();
+                console.log('Initial data populated to Firestore.');
+                showMessage('Initial product data loaded and saved to cloud.', false, 'messageBox');
+
+            } catch (error) {
+                console.error('Error populating initial data:', error);
+                showMessage('Error saving initial CSV data to cloud.', true, 'messageBox');
+            }
+        }
+
+        /**
+         * Sets up the real-time listener for product data from Firestore.
+         */
+        function loadDataFromFirestore() {
+            if (unsubscribeFromProducts) {
+                unsubscribeFromProducts(); // Unsubscribe from previous listener if any
+            }
+
+            console.log(`Setting up listener for user: ${userId}`);
+            
+            // Listen for real-time updates
+            unsubscribeFromProducts = onSnapshot(productsCollectionRef, (snapshot) => {
+                console.log(`Received snapshot. Doc count: ${snapshot.size}`);
+                if (snapshot.empty && !initialDataPopulated) {
+                    // If no data, populate from CSVs
+                    console.log("Firestore is empty, populating initial data...");
+                    populateInitialData();
+                } else {
+                    // Map docs to allProducts, adding the Firestore doc ID
+                    allProducts = snapshot.docs.map(doc => ({
+                        id: doc.id,
+                        ...doc.data()
+                    }));
+                    
+                    if (!initialDataPopulated) {
+                         // This means we loaded existing data, so don't re-populate
+                        initialDataPopulated = true; 
+                        showMessage('Product data loaded from cloud.', false, 'messageBox');
+                    } else {
+                         showMessage('Product list updated.', false, 'messageBox');
+                    }
+                    
+                    console.log(`Local 'allProducts' updated. Count: ${allProducts.length}`);
+                    
+                    // Refresh search results if a search is active
+                    const searchInput = document.getElementById('searchInput');
+                    if (searchInput && searchInput.value.trim() !== '') {
+                        searchProducts();
+                    }
+                }
+            }, (error) => {
+                console.error("Error listening to Firestore:", error);
+                showMessage('Error connecting to cloud database. Data may not be live.', true, 'messageBox');
+            });
+        }
+
+        /**
+         * Adds a new product to the Firestore database.
+         */
+        async function addNewProduct() {
+            hideMessage('addProductMessageBox');
+
+            const productIdInput = document.getElementById('newProductId');
+            const productBinLocationInput = document.getElementById('newProductBinLocation');
+            const productWarehouseSelect = document.getElementById('newProductWarehouse');
+
+            const productId = productIdInput ? productIdInput.value.trim() : '';
+            const productBinLocation = productBinLocationInput ? productBinLocationInput.value.trim() : '';
+            const productWarehouse = productWarehouseSelect ? productWarehouseSelect.value.trim() : '';
+
+            if (!productId || !productBinLocation || !productWarehouse) {
+                showMessage('Product ID, Bin Location, and Warehouse are required.', true, 'addProductMessageBox');
+                return;
+            }
+
+            const newProduct = {
+                Product_ID: productId,
+                Product_Name: '',
+                Quantity: '',
+                Bin_Location: productBinLocation,
+                Warehouse: productWarehouse
+            };
+
+            // Duplicate check against the live allProducts array
+            let duplicateCounter = 0;
+            let proposedProductId = productId;
+            let isDuplicate = true;
+
+            while (isDuplicate) {
+                isDuplicate = allProducts.some(p =>
+                    String(p.Product_ID).toLowerCase() === String(proposedProductId).toLowerCase() &&
+                    p.Warehouse === newProduct.Warehouse &&
+                    String(p.Bin_Location).toLowerCase() === String(newProduct.Bin_Location).toLowerCase()
+                );
+
+                if (isDuplicate) {
+                    duplicateCounter++;
+                    proposedProductId = `${productId}_copy${duplicateCounter}`;
+                }
+            }
+
+            newProduct.Product_ID = proposedProductId;
+
+            try {
+                // Add to Firestore
+                const docRef = await addDoc(productsCollectionRef, newProduct);
+                console.log("Document written with ID: ", docRef.id);
+                
+                if (duplicateCounter > 0) {
+                    showMessage(`Product "${productId}" was a duplicate. Added as "${newProduct.Product_ID}"!`, false, 'addProductMessageBox');
+                } else {
+                    showMessage(`Product "${productId}" added successfully!`, false, 'addProductMessageBox');
+                }
+
+                if (productIdInput) productIdInput.value = '';
+                if (productBinLocationInput) productBinLocationInput.value = '';
+                if (productWarehouseSelect) productWarehouseSelect.value = '';
+
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                showMessage('Error saving product to cloud.', true, 'addProductMessageBox');
+            }
+        }
+
+        /**
+         * Removes a product from Firestore using its unique Document ID.
+         * @param {string} docId - The Firestore document ID.
+         * @param {string} sourceBoxId - The message box to show results in.
+         */
+        async function removeProductById(docId, sourceBoxId = 'messageBox') {
+            if (!docId) {
+                showMessage('Cannot remove product: missing unique ID.', true, sourceBoxId);
+                return;
+            }
+
+            hideMessage(sourceBoxId);
+
+            try {
+                await deleteDoc(doc(db, productsCollectionRef.path, docId));
+                showMessage(`Product removed successfully.`, false, sourceBoxId);
+                // onSnapshot will handle UI update
+            } catch (error) {
+                console.error("Error removing document: ", error);
+                showMessage(`Error removing product.`, true, sourceBoxId);
+            }
+        }
+
+        /**
+         * Handles the CSV file import process and adds to Firestore.
+         */
+        async function handleCsvImport() {
+            hideMessage('importCsvMessageBox');
+            const fileInput = document.getElementById('csvFileInput');
+            if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+                showMessage('Please select a CSV file to import.', true, 'importCsvMessageBox');
+                return;
+            }
+
+            const file = fileInput.files[0];
+            if (file.type !== 'text/csv' && !file.name.endsWith('.csv') && file.type !== 'application/vnd.ms-excel') {
+                 showMessage('Please select a valid .csv file.', true, 'importCsvMessageBox');
+                 return;
+            }
+
+            const reader = new FileReader();
+
+            reader.onload = async (event) => {
+                try {
+                    const csvString = event.target.result;
+                    const newProducts = parseImportedCSV(csvString);
+                    
+                    if (newProducts.length === 0) {
+                        showMessage('No valid products found in the CSV file.', true, 'importCsvMessageBox');
+                        return;
+                    }
+
+                    let addedCount = 0;
+                    let duplicateCount = 0;
+                    const batch = writeBatch(db); // Create a Firestore batch
+
+                    newProducts.forEach(newProduct => {
+                        let duplicateCounter = 0;
+                        let proposedProductId = newProduct.Product_ID;
+                        let isDuplicate = true;
+
+                        while (isDuplicate) {
+                            isDuplicate = allProducts.some(p =>
+                                String(p.Product_ID).toLowerCase() === String(proposedProductId).toLowerCase() &&
+                                p.Warehouse === newProduct.Warehouse &&
+                                String(p.Bin_Location).toLowerCase() === String(newProduct.Bin_Location).toLowerCase()
+                            );
+
+                            if (isDuplicate) {
+                                duplicateCounter++;
+                                proposedProductId = `${newProduct.Product_ID}_copy${duplicateCounter}`;
+                            }
+                        }
+
+                        if (duplicateCounter > 0) {
+                            newProduct.Product_ID = proposedProductId;
+                            duplicateCount++;
+                        }
+                        
+                        // Add to batch instead of allProducts array
+                        const docRef = doc(productsCollectionRef); // Create new doc ref
+                        batch.set(docRef, newProduct);
+                        addedCount++;
+                    });
+
+                    await batch.commit(); // Commit all changes at once
+                    
+                    showMessage(`Import successful. Added ${addedCount} products. ${duplicateCount} duplicates were renamed.`, false, 'importCsvMessageBox');
+                    fileInput.value = ''; // Clear the file input
+
+                } catch (error) {
+                    console.error('Error processing CSV:', error);
+                    showMessage(`Error: ${error.message}`, true, 'importCsvMessageBox');
+                }
+            };
+
+            reader.onerror = () => {
+                console.error('Error reading file.');
+                showMessage('An error occurred while reading the file.', true, 'importCsvMessageBox');
+            };
+
+            reader.readAsText(file);
+        }
+
+        // --- Main Initialization ---
+        window.onload = () => {
+            // These are provided by the environment
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+            const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+            
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('Debug'); // Enable detailed Firestore logs
+                console.log("Firebase Initialized.");
+            } catch (error) {
+                console.error("Firebase initialization error:", error);
+                showMessage('Could not connect to cloud database.', true, 'messageBox');
+                return;
+            }
+
+            // Listen for Auth changes
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    console.log("User is signed in:", user.uid);
+                    userId = user.uid;
+                    
+                    // Define the user's private collection path
+                    const collectionPath = `/artifacts/${appId}/users/${userId}/products`;
+                    productsCollectionRef = collection(db, collectionPath);
+                    console.log("Using collection path:", collectionPath);
+
+                    // Load user's data
+                    loadDataFromFirestore();
+
+                } else {
+                    console.log("User is not signed in. Attempting sign in...");
+                    if (unsubscribeFromProducts) {
+                        unsubscribeFromProducts(); // Stop listening if logged out
+                    }
+                    allProducts = []; // Clear local data
+                    userId = null;
+                    
+                    // Sign in
+                    try {
+                        if (initialAuthToken) {
+                            await signInWithCustomToken(auth, initialAuthToken);
+                            console.log("Signed in with custom token.");
+                        } else {
+                            await signInAnonymously(auth);
+                            console.log("Signed in anonymously.");
+                        }
+                    } catch (error) {
+                        console.error("Authentication error:", error);
+                        showMessage('Could not authenticate with cloud service.', true, 'messageBox');
+                    }
+                }
+            });
+
+            // --- Attach Event Listeners ---
+
+            // Import CSV
+            const importCsvButton = document.getElementById('importCsvButton');
+            if (importCsvButton) {
+                importCsvButton.addEventListener('click', handleCsvImport);
+            }
+
+            // Search
+            const searchButton = document.getElementById('searchButton');
+            if (searchButton) {
+                searchButton.addEventListener('click', searchProducts);
+            }
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) {
+                searchInput.addEventListener('keypress', (event) => {
+                    if (event.key === 'Enter') searchProducts();
+                });
+            }
+
+            // Add Product
+            const addProductButton = document.getElementById('addProductButton');
+            if (addProductButton) {
+                addProductButton.addEventListener('click', addNewProduct);
+            }
+
+            // Remove Product (Dedicated Section)
+            const removeProductButton = document.getElementById('removeProductButton');
+            if (removeProductButton) {
+                removeProductButton.addEventListener('click', () => {
+                    const productIdInput = document.getElementById('removeProductId');
+                    const warehouseSelect = document.getElementById('removeProductWarehouse');
+                    const productId = productIdInput ? productIdInput.value.trim() : '';
+                    const warehouse = warehouseSelect ? warehouseSelect.value.trim() : '';
+
+                    if (!productId || !warehouse) {
+                        showMessage('Please enter Product ID and select a Warehouse.', true, 'removeProductMessageBox');
+                        return;
+                    }
+
+                    // Find product in the local (synced) array to get its ID and confirm Bin
+                    const productToRemove = allProducts.find(p =>
+                        String(p.Product_ID).toLowerCase() === String(productId).toLowerCase() &&
+                        p.Warehouse === warehouse
+                    );
+
+                    if (productToRemove) {
+                        const binLocation = prompt(`Please enter the exact Bin Location for Product ID "${productId}" in "${warehouse}" to confirm removal:`);
+                        
+                        if (binLocation && String(productToRemove.Bin_Location).toLowerCase() === String(binLocation).toLowerCase()) {
+                            // Use the Firestore doc ID (productToRemove.id)
+                            removeProductById(productToRemove.id, 'removeProductMessageBox');
+                            if (productIdInput) productIdInput.value = '';
+                            if (warehouseSelect) warehouseSelect.value = '';
+                        } else {
+                            showMessage('Bin Location mismatch or not provided. Product not removed.', true, 'removeProductMessageBox');
+                        }
+                    } else {
+                        showMessage(`Product ID "${productId}" not found in ${warehouse} warehouse.`, true, 'removeProductMessageBox');
+                    }
+                });
+            }
+
+            // Remove Product (from Table)
+            const searchResultsDiv = document.getElementById('searchResults');
+            if (searchResultsDiv) {
+                searchResultsDiv.addEventListener('click', (event) => {
+                    if (event.target.classList.contains('remove-item-button')) {
+                        const { docId, productId, warehouse, binLocation } = event.target.dataset;
+
+                        if (confirm(`Are you sure you want to remove Product ID "${productId}" from "${warehouse}" at "${binLocation}"?`)) {
+                            removeProductById(docId, 'messageBox');
+                        }
+                    }
+                });
+            }
+
+            // Print
+            const printButton = document.getElementById('printButton');
+            if (printButton) {
+                printButton.addEventListener('click', printSearchResults);
+            }
+
+        // Save CSV
+            const saveCsvButton = document.getElementById('saveCsvButton');
+            if (saveCsvButton) {
+                saveCsvButton.addEventListener('click', saveResultsAsCsv);
+            }
+
+            // Initial UI state
+            if (searchResultsDiv) searchResultsDiv.innerHTML = '';
+            hideMessage('messageBox');
+        };
+    </script>
+</body>
+</html>
